@@ -34,9 +34,9 @@ describe('toVueFlow', () => {
     const openshift = new Subgraph({ id: 'openshift', label: 'OpenShift', children: [m1, m2] })
     const layout = new AbsoluteTopologyLayout({
       records: [
-        new SubgraphLayout({ subgraph: openshift, x: 100, y: 100, width: 300, height: 200 }),
-        new NodeLayout({ node: m1, x: 30, y: 30 }),
-        new NodeLayout({ node: m2, x: 30, y: 110 })
+        new SubgraphLayout({ item_id: 'openshift', x: 100, y: 100, width: 300, height: 200 }),
+        new NodeLayout({ item_id: 'm1', x: 30, y: 30 }),
+        new NodeLayout({ item_id: 'm2', x: 30, y: 110 })
       ]
     })
     const c = new Node({ id: 'c', label: 'System c' })

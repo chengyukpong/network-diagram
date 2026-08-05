@@ -54,7 +54,6 @@ if (!data.value) {
 }
 
 const topology: Topology = new TopologySerializer().fromJSON(data.value)
-const elementById = new Map(topology.getFlattenedElements().map(element => [element.id, element]))
 
 const layoutMode = ref<'elk' | 'absolute'>('elk')
 const absoluteLayout = ref<TopologyLayout | null>(null)
@@ -64,7 +63,7 @@ const edges = ref<VueFlowGraph['edges']>([])
 async function loadAbsoluteLayout(): Promise<TopologyLayout> {
   if (absoluteLayout.value === null) {
     const json = await $fetch<LayoutJSON>(`/api/absolute-layout?id=${topology.id}`)
-    absoluteLayout.value = layoutFromJSON(json, elementById)
+    absoluteLayout.value = layoutFromJSON(json)
   }
   return absoluteLayout.value
 }

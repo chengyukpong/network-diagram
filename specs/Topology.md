@@ -72,9 +72,9 @@ layout concept, and the frontend can switch layouts at will.
 var absLayout = new AbsoluteTopologyLayout({
   theme: "neutral",
   records: [
-    new NodeLayout({ node: m1, x: 300, y: 300 }),
-    new NodeLayout({ node: m2, x: 200, y: 200 }),
-    new SubgraphLayout({ subgraph: openshift, x: 100, y: 100, height: 200, width: 300 }),
+    new NodeLayout({ item_id: "m1", x: 300, y: 300 }),
+    new NodeLayout({ item_id: "m2", x: 200, y: 200 }),
+    new SubgraphLayout({ item_id: "openshift", x: 100, y: 100, height: 200, width: 300 }),
     ...
   ]
 })
