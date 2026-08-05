@@ -16,6 +16,8 @@ export interface VueFlowEdge {
   source: string
   target: string
   label?: string
+  /** keeps edges above subgraph (subflow) node boxes */
+  zIndex?: number
 }
 
 export interface VueFlowGraph {
@@ -25,16 +27,20 @@ export interface VueFlowGraph {
 
 /**
  * Converts a topology into the VueFlow node/edge shape.
- * Applies the topology's layout first when it is auto-layout (ELK).
+ * Applies the given layout first (no-op for absolute layouts).
  */
-export async function toVueFlow(topology: Topology): Promise<VueFlowGraph> {
-  await topology.layout.apply(topology)
+export async function toVueFlow(
+  topology: Topology,
+  layout: TopologyLayout
+): Promise<VueFlowGraph> {
+  await layout.apply(topology)
   const parents = buildParentMap(topology)
-  const nodes = topology.getFlattenedElements().map(element => toVueFlowNode(element, topology.layout, parents))
+  const nodes = topology.getFlattenedElements().map(element => toVueFlowNode(element, layout, parents))
   const edges = topology.getEdges().map(edge => ({
     id: edge.id,
     source: edge.sourceId,
     target: edge.targetIds[0] ?? '',
+    zIndex: 1,
     ...(edge.label !== undefined ? { label: edge.label } : {})
   }))
   return { nodes, edges }

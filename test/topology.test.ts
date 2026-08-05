@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { TopologySerializer, type TopologyJSON } from '../app/types/topology-serializer'
-import {
-  AbsoluteTopologyLayout,
-  NodeLayout,
-  SubgraphLayout
-} from '../app/types/topology-layout'
 import { Edge, Node, Subgraph, Topology } from '../app/types/topology'
 
 describe('Node', () => {
@@ -227,14 +222,6 @@ describe('TopologySerializer', () => {
       id: 't1',
       name: 'Spec',
       desc: 'The spec sample',
-      layout: new AbsoluteTopologyLayout({
-        theme: 'neutral',
-        records: [
-          new NodeLayout({ node: m1, x: 300, y: 300 }),
-          new NodeLayout({ node: m2, x: 200, y: 200 }),
-          new SubgraphLayout({ subgraph: openshift, x: 100, y: 100, width: 300, height: 200 })
-        ]
-      }),
       elements: [openshift, c, d, e],
       edges: [
         new Edge({ source: m1, label: 'hello', targets: c }),
@@ -251,15 +238,6 @@ describe('TopologySerializer', () => {
       id: 't1',
       name: 'Spec',
       desc: 'The spec sample',
-      layout: {
-        type: 'absolute',
-        theme: 'neutral',
-        records: {
-          m1: { x: 300, y: 300 },
-          m2: { x: 200, y: 200 },
-          openshift: { x: 100, y: 100, width: 300, height: 200 }
-        }
-      },
       elements: {
         m1: { type: 'node', label: 'Microservice1' },
         m2: { type: 'node', label: 'Microservice2' },
@@ -320,7 +298,6 @@ describe('TopologySerializer', () => {
       id: 't1',
       name: 'Bad',
       desc: '',
-      layout: { type: 'elk', direction: 'LR' },
       elements: { a: { type: 'node', label: 'A' } },
       subgraphs: { s: { children: ['ghost'] } },
       edges: {}

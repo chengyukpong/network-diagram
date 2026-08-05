@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   AbsoluteTopologyLayout,
+  ElkTopologyLayout,
   NodeLayout,
   SubgraphLayout
 } from '../app/types/topology-layout'
 import { toVueFlow } from '../app/types/topology-renderer'
 import { Edge, Node, Subgraph, Topology } from '../app/types/topology'
 
-function buildSpecTopology(layout: AbsoluteTopologyLayout) {
+function buildSpecTopology() {
   const m1 = new Node({ id: 'm1', label: 'Microservice1' })
   const m2 = new Node({ id: 'm2', label: 'Microservice2' })
   const c = new Node({ id: 'c', label: 'System c' })
@@ -17,7 +18,6 @@ function buildSpecTopology(layout: AbsoluteTopologyLayout) {
 
   return new Topology({
     name: 'Spec',
-    layout,
     elements: [openshift, c, d, e],
     edges: [
       new Edge({ source: m1, label: 'hello', targets: c }),
@@ -40,9 +40,9 @@ describe('toVueFlow', () => {
       ]
     })
     const c = new Node({ id: 'c', label: 'System c' })
-    const topology = new Topology({ name: 'Spec', layout, elements: [openshift, c] })
+    const topology = new Topology({ name: 'Spec', elements: [openshift, c] })
 
-    const { nodes } = await toVueFlow(topology)
+    const { nodes } = await toVueFlow(topology, layout)
 
     const byId = new Map(nodes.map(node => [node.id, node]))
     expect(byId.get('openshift')).toMatchObject({
@@ -61,25 +61,20 @@ describe('toVueFlow', () => {
   })
 
   it('maps edges with labels', async () => {
-    const topology = buildSpecTopology(new AbsoluteTopologyLayout({ records: [] }))
+    const topology = buildSpecTopology()
 
-    const { edges } = await toVueFlow(topology)
+    const { edges } = await toVueFlow(topology, new AbsoluteTopologyLayout({ records: [] }))
 
     expect(edges).toHaveLength(4)
-    expect(edges[0]).toEqual({ id: 'm1-c', source: 'm1', label: 'hello', target: 'c' })
-    expect(edges[1]).toEqual({ id: 'm1-d', source: 'm1', target: 'd' })
-    expect(edges[3]).toEqual({ id: 'openshift-e', source: 'openshift', target: 'e' })
+    expect(edges[0]).toEqual({ id: 'm1-c', source: 'm1', label: 'hello', target: 'c', zIndex: 1 })
+    expect(edges[1]).toEqual({ id: 'm1-d', source: 'm1', target: 'd', zIndex: 1 })
+    expect(edges[3]).toEqual({ id: 'openshift-e', source: 'openshift', target: 'e', zIndex: 1 })
   })
 
-  it('applies the ELK layout when the topology uses one', async () => {
-    const topology = buildSpecTopology(new AbsoluteTopologyLayout({ records: [] }))
-    const elked = new Topology({
-      name: 'Spec',
-      elements: topology.getElements(),
-      edges: topology.getEdges()
-    })
+  it('applies the ELK layout', async () => {
+    const topology = buildSpecTopology()
 
-    const { nodes } = await toVueFlow(elked)
+    const { nodes } = await toVueFlow(topology, new ElkTopologyLayout())
 
     const byId = new Map(nodes.map(node => [node.id, node]))
     expect(byId.get('m1')!.position).not.toEqual({ x: 0, y: 0 })

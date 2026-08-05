@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   AbsoluteTopologyLayout,
   ElkTopologyLayout,
+  layoutFromJSON,
   NodeLayout,
+  serializeLayout,
   SubgraphLayout
 } from '../app/types/topology-layout'
-import { Edge, Node, Subgraph, Topology } from '../app/types/topology'
+import { Edge, Node, Subgraph, Topology, type IGraphElement } from '../app/types/topology'
 
 describe('AbsoluteTopologyLayout', () => {
   it('returns positions and sizes from its records', () => {
@@ -102,5 +104,86 @@ describe('ElkTopologyLayout', () => {
   it('defaults to LR direction', () => {
     const layout = new ElkTopologyLayout()
     expect(layout.direction).toBe('LR')
+  })
+})
+
+describe('serializeLayout', () => {
+  it('serializes an absolute layout to id-keyed records', () => {
+    const m1 = new Node({ id: 'm1', label: 'Microservice1' })
+    const openshift = new Subgraph({ id: 'openshift', label: 'OpenShift' })
+    const layout = new AbsoluteTopologyLayout({
+      theme: 'neutral',
+      records: [
+        new NodeLayout({ node: m1, x: 300, y: 300 }),
+        new SubgraphLayout({ subgraph: openshift, x: 100, y: 100, width: 300, height: 200 })
+      ]
+    })
+
+    expect(serializeLayout(layout)).toEqual({
+      type: 'absolute',
+      theme: 'neutral',
+      records: {
+        m1: { x: 300, y: 300 },
+        openshift: { x: 100, y: 100, width: 300, height: 200 }
+      }
+    })
+  })
+
+  it('serializes an elk layout with its direction', () => {
+    const layout = new ElkTopologyLayout({ theme: 'dark', direction: 'TB' })
+
+    expect(serializeLayout(layout)).toEqual({
+      type: 'elk',
+      theme: 'dark',
+      direction: 'TB'
+    })
+  })
+})
+
+describe('layoutFromJSON', () => {
+  it('reconstructs an absolute layout resolving records by element id', () => {
+    const m1 = new Node({ id: 'm1', label: 'Microservice1' })
+    const m2 = new Node({ id: 'm2', label: 'Microservice2' })
+    const openshift = new Subgraph({ id: 'openshift', label: 'OpenShift', children: [m1, m2] })
+    const elementById = new Map([m1, m2, openshift].map(element => [element.id, element]))
+
+    const layout = layoutFromJSON({
+      type: 'absolute',
+      theme: 'neutral',
+      records: {
+        m1: { x: 300, y: 300 },
+        openshift: { x: 100, y: 100, width: 300, height: 200 }
+      }
+    }, elementById)
+
+    expect(layout).toBeInstanceOf(AbsoluteTopologyLayout)
+    expect(layout.getPosition('m1')).toEqual({ x: 300, y: 300 })
+    expect(layout.getSize('openshift')).toEqual({ width: 300, height: 200 })
+  })
+
+  it('reconstructs an elk layout', () => {
+    const layout = layoutFromJSON({ type: 'elk', theme: 'dark', direction: 'TB' }, new Map())
+
+    expect(layout).toBeInstanceOf(ElkTopologyLayout)
+    expect(layout.type).toBe('elk')
+  })
+
+  it('throws on an unknown record id', () => {
+    const elementById = new Map<string, IGraphElement>()
+
+    expect(() => layoutFromJSON({
+      type: 'absolute',
+      records: { ghost: { x: 1, y: 1 } }
+    }, elementById)).toThrow(/Unknown layout record id "ghost"/)
+  })
+
+  it('throws when a sized record targets a node', () => {
+    const m1 = new Node({ id: 'm1', label: 'Microservice1' })
+    const elementById = new Map([['m1', m1]])
+
+    expect(() => layoutFromJSON({
+      type: 'absolute',
+      records: { m1: { x: 1, y: 1, width: 100, height: 50 } }
+    }, elementById)).toThrow(/is not a subgraph/)
   })
 })

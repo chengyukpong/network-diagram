@@ -22,27 +22,10 @@ var d = new Node({ id: "d", label: "System d" })
 var e = new Node({ id: "e", label: "System e" })
 var openshift = new Subgraph({ id: "openshift", label: "OpenShift", children: [m1, m2] })
 
-var absLayout = new AbsoluteTopologyLayout(
-  {
-    theme: "neutral",
-    records: [
-      new NodeLayout({ node: m1, x: 300, y: 300 }),
-      new NodeLayout({ node: m2, x: 200, y: 200 }),
-      new SubgraphLayout({ subgraph: openshift, x: 100, y: 100, height: 200, width: 300 }),
-      ...
-    ]
-  })
-
-var elklayout =new ElkTopologyLayout(
-  {
-    theme: "neutral"
-  })
-
 var topology = new Topology({
   id: "t1",
   name: "Sample topology",
   desc: "The sample from mermaid above",
-  layout: absLayout,
   elements: [openshift, c, d, e],
   edges: [
     new Edge({ source: m1, label: "hello", targets: c }),
@@ -60,15 +43,6 @@ there will be a TopologySerializer such that
   "id": "t1",
   "name": "Sample topology",
   "desc": "The sample from mermaid above",
-  "layout": {
-    "type": "absolute",
-    "theme": "neutral",
-    "records": {
-      "m1": { "x": 300, "y": 300 },
-      "m2": { "x": 200, "y": 200 },
-      "openshift": { "x": 100, "y": 100, "width": 300, "height": 200 }
-    }
-  },
   "elements": {
     "m1": { "type": "node", "label": "Microservice1" },
     "m2": { "type": "node", "label": "Microservice2" },
@@ -87,4 +61,45 @@ there will be a TopologySerializer such that
     "openshift-e": { "source": "openshift", "targets": "e" }
   }
 }
+```
+
+# Layout
+
+Layout is a separate concern from the topology itself: the topology has no
+layout concept, and the frontend can switch layouts at will.
+
+```js
+var absLayout = new AbsoluteTopologyLayout({
+  theme: "neutral",
+  records: [
+    new NodeLayout({ node: m1, x: 300, y: 300 }),
+    new NodeLayout({ node: m2, x: 200, y: 200 }),
+    new SubgraphLayout({ subgraph: openshift, x: 100, y: 100, height: 200, width: 300 }),
+    ...
+  ]
+})
+
+var elkLayout = new ElkTopologyLayout({ theme: "neutral" })
+```
+
+record positions are relative to the parent subgraph (or the canvas for
+top-level elements). layouts are queried by topology id, e.g.
+`GET /api/absolute-layout?id=t1`:
+
+```json
+{
+  "type": "absolute",
+  "theme": "neutral",
+  "records": {
+    "m1": { "x": 300, "y": 300 },
+    "m2": { "x": 200, "y": 200 },
+    "openshift": { "x": 100, "y": 100, "width": 300, "height": 200 }
+  }
+}
+```
+
+`ElkTopologyLayout` is computed client-side (via ELK) and serializes as:
+
+```json
+{ "type": "elk", "theme": "neutral", "direction": "LR" }
 ```

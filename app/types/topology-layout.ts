@@ -1,5 +1,5 @@
 import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js'
-import { Subgraph, type IGraphElement, type Node, type Topology } from './topology'
+import { Node, Subgraph, type IGraphElement, type Topology } from './topology'
 
 export interface LayoutPosition {
   x: number
@@ -12,6 +12,32 @@ export interface LayoutSize {
 }
 
 export type LayoutDirection = 'LR' | 'TB'
+
+export interface NodeLayoutJSON {
+  x: number
+  y: number
+}
+
+export interface SubgraphLayoutJSON {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface AbsoluteLayoutJSON {
+  type: 'absolute'
+  theme?: string
+  records: Record<string, NodeLayoutJSON | SubgraphLayoutJSON>
+}
+
+export interface ElkLayoutJSON {
+  type: 'elk'
+  theme?: string
+  direction: LayoutDirection
+}
+
+export type LayoutJSON = AbsoluteLayoutJSON | ElkLayoutJSON
 
 /** estimated node size fed to ELK for leaf nodes */
 const NODE_WIDTH = 140
@@ -199,4 +225,71 @@ export class ElkTopologyLayout extends TopologyLayout {
       }
     }
   }
+}
+
+export function serializeLayout(layout: TopologyLayout): LayoutJSON {
+  if (layout instanceof AbsoluteTopologyLayout) {
+    return {
+      type: 'absolute',
+      ...(layout.theme !== undefined ? { theme: layout.theme } : {}),
+      records: Object.fromEntries(
+        layout.getRecords().map((record) => {
+          if (record instanceof SubgraphLayout) {
+            return [record.subgraph.id, {
+              x: record.x,
+              y: record.y,
+              width: record.width,
+              height: record.height
+            }]
+          }
+          return [record.node.id, { x: record.x, y: record.y }]
+        })
+      )
+    }
+  }
+  if (layout instanceof ElkTopologyLayout) {
+    return {
+      type: 'elk',
+      ...(layout.theme !== undefined ? { theme: layout.theme } : {}),
+      direction: layout.direction
+    }
+  }
+  throw new Error(`Unknown layout type: ${String(layout.type)}`)
+}
+
+/**
+ * Rebuilds a layout from its JSON, resolving record ids against the
+ * topology's elements. Throws when a record references an unknown id
+ * or a size is attached to a non-subgraph.
+ */
+export function layoutFromJSON(
+  json: LayoutJSON,
+  elementById: Map<string, IGraphElement>
+): TopologyLayout {
+  if (json.type === 'elk') {
+    return new ElkTopologyLayout({ theme: json.theme, direction: json.direction })
+  }
+  const records = Object.entries(json.records).map(([id, record]) => {
+    const element = elementById.get(id)
+    if (element === undefined) {
+      throw new Error(`Unknown layout record id "${id}"`)
+    }
+    if ('width' in record) {
+      if (!(element instanceof Subgraph)) {
+        throw new Error(`Layout record "${id}" with size is not a subgraph`)
+      }
+      return new SubgraphLayout({
+        subgraph: element,
+        x: record.x,
+        y: record.y,
+        width: record.width,
+        height: record.height
+      })
+    }
+    if (!(element instanceof Node)) {
+      throw new Error(`Layout record "${id}" is not a node`)
+    }
+    return new NodeLayout({ node: element, x: record.x, y: record.y })
+  })
+  return new AbsoluteTopologyLayout({ theme: json.theme, records })
 }

@@ -1,5 +1,3 @@
-import { ElkTopologyLayout, type TopologyLayout } from './topology-layout'
-
 // object representation of the network topology (see specs/Topology.md)
 
 export interface IGraphElement {
@@ -139,8 +137,6 @@ export interface TopologyOptions {
   name: string
   /** description */
   desc?: string
-  /** how elements are positioned; defaults to ELK auto-layout */
-  layout?: TopologyLayout
   /** top-level elements; children are nested inside subgraphs */
   elements?: IGraphElement[]
   /** connections between elements */
@@ -149,12 +145,12 @@ export interface TopologyOptions {
 
 /**
  * The graph of elements (nodes and subgraphs) connected by edges.
+ * Layouts are a separate concern (see topology-layout.ts).
  */
 export class Topology {
   readonly id: string
   readonly name: string
   readonly desc: string
-  readonly layout: TopologyLayout
   private readonly _elements: Map<string, IGraphElement>
   private readonly _edges: Edge[]
   private readonly _flattened: IGraphElement[]
@@ -163,14 +159,12 @@ export class Topology {
     id = crypto.randomUUID(),
     name,
     desc = '',
-    layout = new ElkTopologyLayout(),
     elements = [],
     edges = []
   }: TopologyOptions) {
     this.id = id
     this.name = name
     this.desc = desc
-    this.layout = layout
     this._elements = new Map(elements.map(element => [element.id, element]))
     this._edges = edges
     this._flattened = Topology.flatten(elements)
