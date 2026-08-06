@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { LayoutDAO, sampleLayout } from '../server/dao/layout-dao'
 import { sampleTopology, TopologyDAO } from '../server/dao/topology-dao'
-import type { TopologyJSON } from '../app/types/topology-serializer'
+import { Node, Topology } from '../app/types/topology'
+import { serializeTopology, topologySchema } from '../app/types/topology-zod'
 import type { LayoutJSON } from '../app/types/topology-layout'
 
 describe('TopologyDAO', () => {
@@ -22,25 +23,22 @@ describe('TopologyDAO', () => {
 
   it('inserts a new topology', () => {
     const dao = new TopologyDAO()
-    const topology: TopologyJSON = {
+    const topology = new Topology({
       id: 't2',
       name: 'Second',
-      desc: '',
-      elements: { a: { type: 'node', label: 'A' } },
-      subgraphs: {},
-      edges: {}
-    }
+      elements: [new Node({ id: 'a', label: 'A' })],
+      edges: []
+    })
 
     dao.save(topology)
 
-    expect(dao.findById('t2')).toEqual(topology)
+    expect(dao.findById('t2')).toBe(topology)
     expect(dao.list()).toHaveLength(1)
   })
 
   it('updates an existing topology with the same id', () => {
     const dao = new TopologyDAO([sampleTopology])
-    const updated = dao.findById('t1')!
-    updated.name = 'Renamed'
+    const updated = topologySchema.parse({ ...serializeTopology(sampleTopology), name: 'Renamed' })
 
     dao.save(updated)
 

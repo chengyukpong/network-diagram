@@ -32,15 +32,9 @@ import { VueFlow } from '@vue-flow/core'
 import { markRaw, ref } from 'vue'
 import SimpleNode from '~/components/SimpleNode.vue'
 import SubflowNode from '~/components/SubflowNode.vue'
-import { TopologySerializer, type TopologyJSON } from '~/types/topology-serializer'
-import {
-  ElkTopologyLayout,
-  layoutFromJSON,
-  type LayoutJSON,
-  type TopologyLayout
-} from '~/types/topology-layout'
+import { topologySchema, type RawTopology } from '~/types/topology-zod'
+import type { LayoutJSON } from '~/types/topology-layout'
 import { toVueFlow, type VueFlowGraph } from '~/types/topology-renderer'
-import type { Topology } from '~/types/topology'
 
 const nodeTypes = markRaw({
   simple: SimpleNode,
@@ -48,29 +42,28 @@ const nodeTypes = markRaw({
 })
 
 // 调后端接口获取数据
-const { data } = await useFetch<TopologyJSON>('/api/topology')
+const { data } = await useFetch<RawTopology>('/api/topology')
 if (!data.value) {
   throw new Error('Failed to load topology')
 }
 
-const topology: Topology = new TopologySerializer().fromJSON(data.value)
+const topology = topologySchema.parse(data.value)
 
 const layoutMode = ref<'elk' | 'absolute'>('elk')
-const absoluteLayout = ref<TopologyLayout | null>(null)
+const absoluteLayout = ref<LayoutJSON | null>(null)
 const nodes = ref<VueFlowGraph['nodes']>([])
 const edges = ref<VueFlowGraph['edges']>([])
 
-async function loadAbsoluteLayout(): Promise<TopologyLayout> {
+async function loadAbsoluteLayout(): Promise<LayoutJSON> {
   if (absoluteLayout.value === null) {
-    const json = await $fetch<LayoutJSON>(`/api/absolute-layout?id=${topology.id}`)
-    absoluteLayout.value = layoutFromJSON(json)
+    absoluteLayout.value = await $fetch<LayoutJSON>(`/api/absolute-layout?id=${topology.id}`)
   }
   return absoluteLayout.value
 }
 
 async function render(): Promise<void> {
-  const layout: TopologyLayout = layoutMode.value === 'elk'
-    ? new ElkTopologyLayout()
+  const layout: LayoutJSON = layoutMode.value === 'elk'
+    ? { type: 'elk', direction: 'LR' }
     : await loadAbsoluteLayout()
   const graph = await toVueFlow(topology, layout)
   nodes.value = graph.nodes

@@ -1,245 +1,192 @@
-// object representation of the network topology (see specs/Topology.md)
-
-export interface IGraphElement {
-  readonly id: string
-  readonly label: string
-  readonly type: 'node' | 'subgraph'
-}
+// Domain model (see specs/EntityDesign.md): mutable plain classes with
+// constructors, smart defaults, read-only accessors and simple mutating
+// methods. The zod input boundary and output serialization live in
+// topology-zod.ts; this module has no zod dependency.
 
 export interface NodeOptions {
-  /** unique id, used to reference the node in edges */
   id: string
-  /** display label (mermaid: `id["Label"]`) */
-  label: string
+  /** display label; defaults to the id */
+  label?: string
 }
 
-/**
- * A single network entity (mermaid: `id["Label"]`).
- */
-export class Node implements IGraphElement {
-  readonly type = 'node' as const
-  readonly id: string
-  readonly label: string
+/** a single network entity (mermaid: `id["Label"]`) */
+export class Node {
+  readonly kind = 'node' as const
+  id: string
+  label: string
 
   constructor({ id, label }: NodeOptions) {
     this.id = id
-    this.label = label
+    this.label = label ?? id
   }
 }
 
 export interface SubgraphOptions {
-  /** the subgraph id (mermaid: `subgraph id`) */
   id: string
-  /** display label; defaults to the id (mermaid: `subgraph id["Label"]`) */
+  /** display label; defaults to the id */
   label?: string
-  /** child nodes or nested subgraphs */
-  children?: IGraphElement[]
+  children?: GraphElement[]
 }
 
-/**
- * A container grouping child elements (mermaid: `subgraph`).
- */
-export class Subgraph implements IGraphElement {
-  readonly type = 'subgraph' as const
-  readonly id: string
-  readonly label: string
-  private readonly _children: Map<string, IGraphElement>
+/** a container grouping child elements (mermaid: `subgraph`) */
+export class Subgraph {
+  readonly kind = 'subgraph' as const
+  id: string
+  label: string
+  children: GraphElement[]
 
-  constructor({ id, label, children }: SubgraphOptions) {
+  constructor({ id, label, children = [] }: SubgraphOptions) {
     this.id = id
     this.label = label ?? id
-    this._children = new Map()
-    children?.forEach(child => this._children.set(child.id, child))
-  }
-
-  public getChildren(): ReadonlyArray<IGraphElement> {
-    return Array.from(this._children.values())
-  }
-
-  public getChildById(id: string): IGraphElement | undefined {
-    return this._children.get(id)
-  }
-
-  public addChild(child: IGraphElement): void {
-    this._children.set(child.id, child)
-  }
-
-  public hasChild(id: string): boolean {
-    return this._children.has(id)
-  }
-
-  public static findDescendant(
-    subgraph: Subgraph,
-    id: string
-  ): IGraphElement | undefined {
-    const child = subgraph.getChildById(id)
-    if (child !== undefined) {
-      return child
-    }
-    for (const nested of subgraph.getChildren()) {
-      if (nested instanceof Subgraph) {
-        const found = Subgraph.findDescendant(nested, id)
-        if (found !== undefined) {
-          return found
-        }
-      }
-    }
-    return undefined
+    this.children = children
   }
 }
+
+export type GraphElement = Node | Subgraph
 
 export interface EdgeOptions {
-  /** explicit id; when omitted, `${source}-${targets}` is generated */
-  id?: string
-  /** the source node/subgraph, or its id */
-  source: string | IGraphElement
+  /** edge id (raw JSON key), e.g. `${source}-${targets}` */
+  id: string
+  source: GraphElement
   /** edge label shown on the line (mermaid: `-- label ---`) */
   label?: string
-  /**
-   * a target node/subgraph or its id, or an array of them
-   * (mermaid: `--- target` / `--- t1 & t2`)
-   */
-  targets: string | IGraphElement | Array<string | IGraphElement>
+  targets: GraphElement[]
 }
 
-/**
- * A connection from a source element to one or more targets. Source and target
- * accept either an element (Node/Subgraph) or a plain id string.
- */
+/** a connection from a source element to one or more targets */
 export class Edge {
-  readonly id: string
-  readonly sourceId: string
-  readonly targetIds: string[]
-  readonly label?: string
+  id: string
+  source: GraphElement
+  label?: string
+  targets: GraphElement[]
 
   constructor({ id, source, label, targets }: EdgeOptions) {
-    this.sourceId = Edge.resolveId(source)
+    this.id = id
+    this.source = source
     this.label = label
-    this.targetIds = Edge.resolveIds(targets)
-    this.id = id ?? `${this.sourceId}-${this.targetIds.join('-')}`
-  }
-
-  private static resolveId(element: string | IGraphElement): string {
-    return typeof element === 'string' ? element : element.id
-  }
-
-  private static resolveIds(
-    targets: string | IGraphElement | Array<string | IGraphElement>
-  ): string[] {
-    return Array.isArray(targets) ? targets.map(this.resolveId) : [this.resolveId(targets)]
+    this.targets = targets
   }
 }
 
 export interface TopologyOptions {
-  /** unique id; defaults to a generated uuid when omitted */
-  id?: string
-  /** human-readable name */
+  id: string
   name: string
-  /** description */
   desc?: string
-  /** top-level elements; children are nested inside subgraphs */
-  elements?: IGraphElement[]
-  /** connections between elements */
-  edges?: Edge[]
+  /** flat or nested elements; the constructor flattens nested children */
+  elements: GraphElement[]
+  edges: Edge[]
 }
 
-/**
- * The graph of elements (nodes and subgraphs) connected by edges.
- * Layouts are a separate concern (see topology-layout.ts).
- */
-export class Topology {
-  readonly id: string
-  readonly name: string
-  readonly desc: string
-  private readonly _elements: Map<string, IGraphElement>
-  private readonly _edges: Edge[]
-  private readonly _flattened: IGraphElement[]
+export interface FlattenedElement {
+  id: string
+  label: string
+  kind: 'node' | 'subgraph'
+}
 
-  constructor({
-    id = crypto.randomUUID(),
-    name,
-    desc = '',
-    elements = [],
-    edges = []
-  }: TopologyOptions) {
+export interface TopologyEdge {
+  id: string
+  source: string
+  target: string
+  label?: string
+}
+
+/** the graph of nodes and subgraphs connected by edges */
+export class Topology {
+  id: string
+  name: string
+  desc: string
+  nodes: Node[]
+  subgraphs: Subgraph[]
+  edges: Edge[]
+  lookup: Record<string, GraphElement>
+
+  constructor({ id, name, desc = '', elements, edges }: TopologyOptions) {
     this.id = id
     this.name = name
     this.desc = desc
-    this._elements = new Map(elements.map(element => [element.id, element]))
-    this._edges = edges
-    this._flattened = Topology.flatten(elements)
+    const flat = flattenGraph(elements)
+    this.nodes = flat.filter((element): element is Node => element.kind === 'node')
+    this.subgraphs = flat.filter((element): element is Subgraph => element.kind === 'subgraph')
+    this.edges = edges
+    this.lookup = Object.fromEntries(flat.map(element => [element.id, element]))
   }
 
-  private static flatten(elements: IGraphElement[]): IGraphElement[] {
-    const result: IGraphElement[] = []
-    const visit = (element: IGraphElement): void => {
-      result.push(element)
-      if (element instanceof Subgraph) {
-        element.getChildren().forEach(visit)
+  /** the node with the given id, if it is a node */
+  public getNode(id: string): Node | undefined {
+    const entity = this.lookup[id]
+    return entity?.kind === 'node' ? entity : undefined
+  }
+
+  /** number of all elements (nodes and subgraphs) */
+  public getElementCount(): number {
+    return Object.keys(this.lookup).length
+  }
+
+  /** one pair per (edge, target), resolved to id strings */
+  public getEdges(): TopologyEdge[] {
+    return this.edges.flatMap(edge =>
+      edge.targets.map(target => ({
+        id: edge.id,
+        source: edge.source.id,
+        target: target.id,
+        ...(edge.label !== undefined ? { label: edge.label } : {})
+      }))
+    )
+  }
+
+  /** all elements in pre-order: top-level subgraphs then nodes, recursing into children */
+  public flattenElements(): FlattenedElement[] {
+    const childIds = new Set(
+      this.subgraphs.flatMap(subgraph => subgraph.children.map(child => child.id))
+    )
+    const result: FlattenedElement[] = []
+    const visit = (element: GraphElement): void => {
+      result.push({ id: element.id, label: element.label, kind: element.kind })
+      if (element.kind === 'subgraph') {
+        element.children.forEach(visit)
       }
     }
-    elements.forEach(visit)
+    for (const element of [...this.subgraphs, ...this.nodes]) {
+      if (!childIds.has(element.id)) {
+        visit(element)
+      }
+    }
     return result
   }
 
-  public getFlattenedElements(): ReadonlyArray<IGraphElement> {
-    return Array.from(this._flattened)
-  }
-
-  public getElements(): ReadonlyArray<IGraphElement> {
-    return Array.from(this._elements.values())
-  }
-
-  public getNodes(): Node[] {
-    return this.getElements().filter((element): element is Node => element.type === 'node')
-  }
-
-  public getSubgraphs(): Subgraph[] {
-    return this.getElements().filter(
-      (element): element is Subgraph => element.type === 'subgraph'
-    )
-  }
-
-  public getElementById(id: string): IGraphElement | undefined {
-    return this._elements.get(id)
-  }
-
-  public getEdges(): Edge[] {
-    return this._edges.flatMap(edge =>
-      edge.targetIds.map(targetId =>
-        new Edge({
-          source: edge.sourceId,
-          targets: [targetId],
-          ...(edge.label !== undefined ? { label: edge.label } : {})
-        })
-      )
-    )
-  }
-
-  public getEdgesOf(elementId: string): Edge[] {
-    return this.getEdges().filter(
-      edge => edge.sourceId === elementId || edge.targetIds[0] === elementId
-    )
-  }
-
-  public isValid(): boolean {
-    return this.getEdges().every(edge =>
-      this.findElement(edge.sourceId) !== undefined
-      && edge.targetIds.every(targetId => this.findElement(targetId) !== undefined)
-    )
-  }
-
-  private findElement(id: string): IGraphElement | undefined {
-    const element = this._elements.get(id)
-    if (element !== undefined) {
-      return element
-    }
-    for (const subgraph of this.getSubgraphs()) {
-      const found = Subgraph.findDescendant(subgraph, id)
-      if (found !== undefined) {
-        return found
+  /** maps every element id to the id of its (innermost) parent subgraph */
+  public buildParentMap(): Map<string, string> {
+    const parents = new Map<string, string>()
+    for (const subgraph of this.subgraphs) {
+      for (const child of subgraph.children) {
+        parents.set(child.id, subgraph.id)
       }
     }
-    return undefined
+    return parents
   }
+
+  /** renames a node in place; a no-op for unknown ids */
+  public updateNodeLabel(id: string, newLabel: string): void {
+    const node = this.getNode(id)
+    if (node !== undefined) {
+      node.label = newLabel
+    }
+  }
+}
+
+function flattenGraph(elements: GraphElement[]): GraphElement[] {
+  const result: GraphElement[] = []
+  const seen = new Set<string>()
+  const visit = (element: GraphElement): void => {
+    if (seen.has(element.id)) {
+      return
+    }
+    seen.add(element.id)
+    result.push(element)
+    if (element.kind === 'subgraph') {
+      element.children.forEach(visit)
+    }
+  }
+  elements.forEach(visit)
+  return result
 }

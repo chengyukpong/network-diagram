@@ -35,8 +35,15 @@ var topology = new Topology({
 })
 ```
 
-there will be a TopologySerializer such that
-`new TopologySerializer().toJSON(topology)` will yield following json:
+> **Canonical model:** the JSON below is the single source of truth on the
+> wire (an immutable DTO). At runtime, entities are mutable plain classes
+> (`Node`, `Subgraph`, `Edge`, `Topology`) instantiated by the zod input
+> boundary (`topologySchema` with `.transform()`); read-only accessors and
+> simple mutating methods live on the class, and `serializeTopology` maps
+> back to this JSON (see `specs/EntityDesign.md`).
+
+we will use zod for serialization such that there will be a TopologySerializer such that
+`TopologySchema.parse(topology)` will yield following json:
 
 ```json
 {
@@ -62,6 +69,10 @@ there will be a TopologySerializer such that
   }
 }
 ```
+
+> Element ids (the keys of `elements`) must not contain `-`, so that edge ids
+> (`"${source}-${targets}"`) stay unambiguous. Enforced by the zod schema
+> (`topologySchema`, via `superRefine`).
 
 # Layout
 

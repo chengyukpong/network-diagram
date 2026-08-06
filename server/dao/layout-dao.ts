@@ -1,13 +1,14 @@
-import type { LayoutJSON } from '../../app/types/topology-layout'
+import { absoluteLayoutSchema, type LayoutJSON } from '../../app/types/topology-layout'
 
 export interface LayoutRecord {
   topologyId: string
   layout: LayoutJSON
 }
 
-const SAMPLE_LAYOUT: LayoutRecord = {
+/** the sample layout used to seed the mock database */
+export const sampleLayout: LayoutRecord = {
   topologyId: 't1',
-  layout: {
+  layout: absoluteLayoutSchema.parse({
     type: 'absolute',
     theme: 'neutral',
     records: {
@@ -18,11 +19,8 @@ const SAMPLE_LAYOUT: LayoutRecord = {
       d: { x: 500, y: 220 },
       e: { x: 500, y: 340 }
     }
-  }
+  })
 }
-
-/** the sample layout used to seed the mock database */
-export const sampleLayout: LayoutRecord = SAMPLE_LAYOUT
 
 /**
  * In-memory mock of a layout database, backed by an array of

@@ -16,7 +16,7 @@ importers:
         version: 1.2.92
       '@nuxt/ui':
         specifier: ^4.10.0
-        version: 4.10.0(f2cb94f69a42f2f589e250df37f07467)
+        version: 4.10.0(a37375a0b38d45fb7c0c8cf46f332f7c)
       '@vue-flow/core':
         specifier: ^1.48.2
         version: 1.48.2(vue@3.5.35(typescript@6.0.3))
@@ -29,6 +29,9 @@ importers:
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
+      zod:
+        specifier: ^4.4.3
+        version: 4.4.3
     devDependencies:
       '@nuxt/eslint':
         specifier: ^1.16.0
@@ -36,6 +39,9 @@ importers:
       eslint:
         specifier: ^10.8.0
         version: 10.8.0(jiti@2.7.0)(supports-color@10.2.2)
+      h3:
+        specifier: ^1.15.11
+        version: 1.15.11
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -5520,6 +5526,9 @@ packages:
     resolution: {integrity: sha512-zK7YHHz4ZXpW89AHXUPbQVGKI7uvkd3hzusTdotCg1UxyaVtg0zFJSTfW/Dq5f7OBBVnq6cZIaC8Ti4hb6dtCA==}
     engines: {node: '>= 14'}
 
+  zod@4.4.3:
+    resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
+
 snapshots:
 
   '@alloc/quick-lru@5.2.0': {}
@@ -6529,7 +6538,7 @@ snapshots:
       rc9: 3.0.1
       std-env: 4.1.0
 
-  '@nuxt/ui@4.10.0(f2cb94f69a42f2f589e250df37f07467)':
+  '@nuxt/ui@4.10.0(a37375a0b38d45fb7c0c8cf46f332f7c)':
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@iconify/vue': 5.0.1(vue@3.5.35(typescript@6.0.3))
@@ -6600,6 +6609,7 @@ snapshots:
       '@internationalized/number': 3.6.6
       valibot: 1.4.1(typescript@6.0.3)
       vue-router: 5.1.0(@vue/compiler-sfc@3.5.35)(esbuild@0.28.0)(rollup@4.60.4)(vite@7.3.3(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.47.1)(yaml@2.9.0))(vue@3.5.35(typescript@6.0.3))
+      zod: 4.4.3
     transitivePeerDependencies:
       - '@azure/app-configuration'
       - '@azure/cosmos'
@@ -11355,3 +11365,5 @@ snapshots:
       archiver-utils: 5.0.2
       compress-commons: 6.0.2
       readable-stream: 4.7.0
+
+  zod@4.4.3: {}
